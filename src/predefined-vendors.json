@@ -1,0 +1,519 @@
+{
+    "zebra": {
+        "match": {
+            "manufacturerContains": ["zebra", "symbol"],
+            "brandContains": ["zebra"],
+            "packages": ["com.symbol.datawedge"]
+        },
+        "listenActions": ["com.intentscanner.SCAN"],
+        "listenCategory": "android.intent.category.DEFAULT",
+        "dataExtras": ["com.symbol.datawedge.data_string", "com.motorolasolutions.emdk.datawedge.data_string"],
+        "typeExtras": ["com.symbol.datawedge.label_type"],
+        "byteExtras": [],
+        "targetPackage": "com.symbol.datawedge",
+        "setup": [
+            {
+                "action": "com.symbol.datawedge.api.ACTION",
+                "extras": {
+                    "com.symbol.datawedge.api.SET_CONFIG": {
+                        "PROFILE_NAME": "{packageName}",
+                        "PROFILE_ENABLED": "true",
+                        "CONFIG_MODE": "CREATE_IF_NOT_EXIST",
+                        "APP_LIST": [
+                            {
+                                "PACKAGE_NAME": "{packageName}",
+                                "ACTIVITY_LIST": ["*"]
+                            }
+                        ],
+                        "PLUGIN_CONFIG": {
+                            "PLUGIN_NAME": "BARCODE",
+                            "RESET_CONFIG": "true",
+                            "PARAM_LIST": {
+                                "scanner_selection": "auto",
+                                "scanner_input_enabled": "true",
+                                "decoder_code128": "true",
+                                "decoder_code39": "true",
+                                "decoder_code93": "true",
+                                "decoder_ean13": "true",
+                                "decoder_ean8": "true",
+                                "decoder_upca": "true",
+                                "decoder_upce0": "true",
+                                "decoder_i2of5": "true",
+                                "decoder_qrcode": "true",
+                                "decoder_datamatrix": "true",
+                                "decoder_pdf417": "true",
+                                "decoder_upca_report_check_digit": "true",
+                                "decoder_upce0_report_check_digit": "true"
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                "action": "com.symbol.datawedge.api.ACTION",
+                "extras": {
+                    "com.symbol.datawedge.api.SET_CONFIG": {
+                        "PROFILE_NAME": "{packageName}",
+                        "PROFILE_ENABLED": "true",
+                        "CONFIG_MODE": "UPDATE",
+                        "PLUGIN_CONFIG": {
+                            "PLUGIN_NAME": "INTENT",
+                            "RESET_CONFIG": "true",
+                            "PARAM_LIST": {
+                                "intent_output_enabled": "true",
+                                "intent_action": "com.intentscanner.SCAN",
+                                "intent_category": "android.intent.category.DEFAULT",
+                                "intent_delivery": "2"
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                "action": "com.symbol.datawedge.api.ACTION",
+                "extras": {
+                    "com.symbol.datawedge.api.SET_CONFIG": {
+                        "PROFILE_NAME": "{packageName}",
+                        "PROFILE_ENABLED": "true",
+                        "CONFIG_MODE": "UPDATE",
+                        "PLUGIN_CONFIG": {
+                            "PLUGIN_NAME": "KEYSTROKE",
+                            "RESET_CONFIG": "true",
+                            "PARAM_LIST": {
+                                "keystroke_output_enabled": "false"
+                            }
+                        }
+                    }
+                }
+            }
+        ]
+    },
+    "honeywell": {
+        "match": {
+            "manufacturerContains": ["honeywell", "intermec"],
+            "brandContains": ["honeywell", "intermec"],
+            "packages": ["com.intermec.datacollectionservice"]
+        },
+        "listenActions": [
+            "com.intentscanner.SCAN",
+            "com.honeywell.decode.intent.action.BARCODE_DATA",
+            "com.honeywell.decode.intent.action.EDIT_DATA",
+            "com.honeywell.intent.action.BARCODE"
+        ],
+        "listenCategory": "android.intent.category.DEFAULT",
+        "dataExtras": ["data", "com.honeywell.decode.intent.extra.DATA"],
+        "typeExtras": ["codeId", "aimId"],
+        "byteExtras": ["dataBytes"],
+        "targetPackage": "com.intermec.datacollectionservice",
+        "claim": {
+            "action": "com.honeywell.aidc.action.ACTION_CLAIM_SCANNER",
+            "extras": {
+                "com.honeywell.aidc.extra.EXTRA_SCANNER": "dcs.scanner.imager",
+                "com.honeywell.aidc.extra.EXTRA_PROFILE": "{packageName}",
+                "com.honeywell.aidc.extra.EXTRA_PROPERTIES": {
+                    "DPR_DATA_INTENT": true,
+                    "DPR_DATA_INTENT_ACTION": "com.intentscanner.SCAN",
+                    "DPR_DATA_INTENT_CATEGORY": "android.intent.category.DEFAULT",
+                    "DPR_LAUNCH_BROWSER": false,
+                    "DEC_CODE128_ENABLED": true,
+                    "DEC_CODE39_ENABLED": true,
+                    "DEC_CODE93_ENABLED": true,
+                    "DEC_EAN13_ENABLED": true,
+                    "DEC_EAN8_ENABLED": true,
+                    "DEC_UPCA_ENABLE": true,
+                    "DEC_UPCE0_ENABLED": true,
+                    "DEC_I25_ENABLED": true,
+                    "DEC_QR_ENABLED": true,
+                    "DEC_DATAMATRIX_ENABLED": true,
+                    "DEC_PDF417_ENABLED": true,
+                    "DEC_EAN13_CHECK_DIGIT_TRANSMIT": true,
+                    "DEC_EAN8_CHECK_DIGIT_TRANSMIT": true,
+                    "DEC_UPCA_CHECK_DIGIT_TRANSMIT": true,
+                    "DEC_UPCE_CHECK_DIGIT_TRANSMIT": true
+                }
+            }
+        },
+        "release": {
+            "action": "com.honeywell.aidc.action.ACTION_RELEASE_SCANNER"
+        }
+    },
+    "urovo": {
+        "match": {
+            "manufacturerContains": ["urovo"],
+            "brandContains": ["urovo"],
+            "packages": ["com.ubx.datawedge", "com.ubx.uscanner"]
+        },
+        "listenActions": ["com.intentscanner.SCAN", "android.intent.ACTION_DECODE_DATA", "urovo.rcv.message"],
+        "listenCategory": "",
+        "dataExtras": ["barcode_string"],
+        "typeExtras": ["barcodeType"],
+        "byteExtras": ["barcode", "barocode"],
+        "setup": [
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 1032,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 256,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 1024,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 1296,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 1304,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 1280,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 1288,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 528,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 2832,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 2816,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 2560,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 1302,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 1305,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 1282,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 1289,
+                    "valueInt": 1
+                }
+            },
+            {
+                "action": "com.android.broadcast.uscanner.settings",
+                "extras": {
+                    "keyInt": 70000,
+                    "valueInt": 0
+                }
+            }
+        ]
+    },
+    "datalogic": {
+        "match": {
+            "manufacturerContains": ["datalogic"],
+            "brandContains": ["datalogic"]
+        },
+        "listenActions": ["com.datalogic.decodewedge.decode_action"],
+        "listenCategory": "com.datalogic.decodewedge.decode_category",
+        "dataExtras": ["com.datalogic.decode.intentwedge.barcode_string"],
+        "typeExtras": ["com.datalogic.decode.intentwedge.barcode_type"],
+        "byteExtras": ["com.datalogic.decode.intentwedge.barcode_data"],
+        "setup": {
+            "action": "com.datalogic.device.intent.action.configuration.COMMIT",
+            "extras": {
+                "com.datalogic.device.intent.extra.configuration.CHANGED_MAP": "CODE128_ENABLE=true,CODE39_ENABLE=true,CODE93_ENABLE=true,EAN13_ENABLE=true,EAN8_ENABLE=true,UPCA_ENABLE=true,UPCE_ENABLE=true,I25_ENABLE=true,QRCODE_ENABLE=true,DATAMATRIX_ENABLE=true,PDF417_ENABLE=true,EAN13_SEND_CHECK=true,EAN8_SEND_CHECK=true,UPCA_SEND_CHECK=true,UPCE_SEND_CHECK=true"
+            }
+        }
+    },
+    "sunmi": {
+        "match": {
+            "manufacturerContains": ["sunmi"],
+            "brandContains": ["sunmi"],
+            "packages": ["com.sunmi.scanner"]
+        },
+        "listenActions": ["com.sunmi.scanner.ACTION_DATA_CODE_RECEIVED"],
+        "listenCategory": "",
+        "dataExtras": ["data"],
+        "typeExtras": [],
+        "byteExtras": ["source_byte"]
+    },
+    "m3mobile": {
+        "match": {
+            "manufacturerContains": ["m3sky", "m3 mobile", "m3mobile"],
+            "brandContains": ["m3sky", "m3mobile"],
+            "packages": ["net.m3mobile.app.scanemul"]
+        },
+        "listenActions": ["com.android.server.scannerservice.broadcast"],
+        "listenCategory": "",
+        "dataExtras": ["m3scannerdata"],
+        "typeExtras": ["m3scanner_code_type"],
+        "byteExtras": []
+    },
+    "seuic": {
+        "match": {
+            "manufacturerContains": ["seuic"],
+            "brandContains": ["seuic", "autoid"]
+        },
+        "listenActions": ["com.android.server.scannerservice.broadcast"],
+        "listenCategory": "",
+        "dataExtras": ["scannerdata"],
+        "typeExtras": [],
+        "byteExtras": []
+    },
+    "newland": {
+        "match": {
+            "manufacturerContains": ["newland"],
+            "brandContains": ["newland"]
+        },
+        "listenActions": ["nlscan.action.SCANNER_RESULT"],
+        "listenCategory": "",
+        "dataExtras": ["SCAN_BARCODE1"],
+        "typeExtras": ["SCAN_BARCODE_TYPE"],
+        "byteExtras": [],
+        "setup": [
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "CODE128",
+                    "PROPERTY": "Enable",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "CODE39",
+                    "PROPERTY": "Enable",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "CODE93",
+                    "PROPERTY": "Enable",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "EAN13",
+                    "PROPERTY": "Enable",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "EAN8",
+                    "PROPERTY": "Enable",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "UPCA",
+                    "PROPERTY": "Enable",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "UPCE",
+                    "PROPERTY": "Enable",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "ITF",
+                    "PROPERTY": "Enable",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "QR",
+                    "PROPERTY": "Enable",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "DM",
+                    "PROPERTY": "Enable",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "PDF417",
+                    "PROPERTY": "Enable",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "EAN13",
+                    "PROPERTY": "TrsmtChkChar",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "EAN8",
+                    "PROPERTY": "TrsmtChkChar",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "UPCA",
+                    "PROPERTY": "TrsmtChkChar",
+                    "VALUE": "1"
+                }
+            },
+            {
+                "action": "ACTION_BARCODE_CFG",
+                "extras": {
+                    "CODE_ID": "UPCE",
+                    "PROPERTY": "TrsmtChkChar",
+                    "VALUE": "1"
+                }
+            }
+        ]
+    },
+    "unitech": {
+        "match": {
+            "manufacturerContains": ["unitech"],
+            "brandContains": ["unitech"]
+        },
+        "listenActions": ["unitech.scanservice.data", "android.intent.ACTION_DECODE_DATA"],
+        "listenCategory": "",
+        "dataExtras": ["text", "barcode_string"],
+        "typeExtras": [],
+        "byteExtras": []
+    },
+    "cipherlab": {
+        "match": {
+            "manufacturerContains": ["cipherlab"],
+            "brandContains": ["cipherlab"]
+        },
+        "listenActions": ["com.cipherlab.barcodebaseapi.PASS_DATA_2_APP"],
+        "listenCategory": "",
+        "dataExtras": ["Decoder_Data"],
+        "typeExtras": ["Decoder_CodeType"],
+        "byteExtras": ["Decoder_DataArray"]
+    },
+    "chainway": {
+        "match": {
+            "manufacturerContains": ["chainway"],
+            "brandContains": ["chainway"],
+            "packages": ["com.rscja.scanner", "com.rscja.infowedge"]
+        },
+        "listenActions": ["com.scanner.broadcast"],
+        "listenCategory": "",
+        "dataExtras": ["data"],
+        "typeExtras": [],
+        "byteExtras": []
+    },
+    "idata": {
+        "match": {
+            "manufacturerContains": ["idata"],
+            "brandContains": ["idata"],
+            "packages": ["com.android.auto.iscan"]
+        },
+        "listenActions": ["android.intent.action.SCANRESULT"],
+        "listenCategory": "",
+        "dataExtras": ["value"],
+        "typeExtras": [],
+        "byteExtras": []
+    },
+    "pointmobile": {
+        "match": {
+            "manufacturerContains": ["point mobile", "pointmobile"],
+            "brandContains": ["pointmobile", "point mobile"]
+        },
+        "listenActions": ["device.scanner.EVENT"],
+        "listenCategory": "android.intent.category.DEFAULT",
+        "dataExtras": ["EXTRA_EVENT_DECODE_VALUE"],
+        "typeExtras": [],
+        "byteExtras": ["EXTRA_EVENT_BYTES_VALUE"]
+    },
+    "bluebird": {
+        "match": {
+            "manufacturerContains": ["bluebird"],
+            "brandContains": ["bluebird"]
+        },
+        "listenActions": ["kr.co.bluebird.android.bbapi.action.BARCODE_CALLBACK_DECODING_DATA"],
+        "listenCategory": "",
+        "dataExtras": [],
+        "typeExtras": [],
+        "byteExtras": ["EXTRA_BARCODE_DECODING_DATA"]
+    }
+}

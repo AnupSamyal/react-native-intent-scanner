@@ -1,0 +1,27 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <package android:name="com.symbol.datawedge" />
+        <package android:name="com.intermec.datacollectionservice" />
+        <package android:name="com.ubx.datawedge" />
+        <package android:name="com.ubx.uscanner" />
+        <package android:name="com.sunmi.scanner" />
+        <package android:name="net.m3mobile.app.scanemul" />
+        <package android:name="com.rscja.scanner" />
+        <package android:name="com.rscja.infowedge" />
+        <package android:name="com.android.auto.iscan" />
+    </queries>
+
+    <application>
+        <receiver
+            android:name="com.intentscanner.IntentScannerReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.intentscanner.SCAN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>
