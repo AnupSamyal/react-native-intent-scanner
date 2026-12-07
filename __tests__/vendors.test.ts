@@ -29,7 +29,7 @@ describe('getActiveVendors', () => {
         const { getActiveVendors } = load(undefined);
         const keys = Object.keys(getActiveVendors());
         expect(keys[0]).toBe('zebra');
-        expect(keys).toHaveLength(14);
+        expect(keys).toHaveLength(10);
         expect(console.warn).not.toHaveBeenCalled();
     });
 
@@ -59,7 +59,7 @@ describe('getActiveVendors', () => {
     it('ignores a remote list that is not an object, with a warning', () => {
         const { getActiveVendors } = load(undefined);
         const result = getActiveVendors([entry({ brandContains: ['x'] })]);
-        expect(Object.keys(result)).toHaveLength(14);
+        expect(Object.keys(result)).toHaveLength(10);
         expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('expected an object keyed by vendor id'));
     });
 
@@ -78,6 +78,54 @@ describe('isValidVendorEntry', () => {
         expect(isValidVendorEntry({ listenActions: [] })).toBe(false);
         expect(isValidVendorEntry([])).toBe(false);
         expect(isValidVendorEntry(null)).toBe(false);
+    });
+});
+
+describe('resolveVendor', () => {
+    const base = {
+        ...entry({ brandContains: ['x'] }),
+        setup: { action: 'SETUP' },
+        release: { action: 'RELEASE' },
+        modes: {
+            intent: { claim: { action: 'INTENT_ON' } },
+            wedge: { claim: { action: 'KEYS_ON' } },
+        },
+    };
+
+    it('uses the intent mode when wedge is not set', () => {
+        const { resolveVendor } = load(undefined);
+        expect(resolveVendor('v', base)).toEqual({
+            id: 'v',
+            match: { brandContains: ['x'] },
+            listenActions: ['A'],
+            setup: { action: 'SETUP' },
+            release: { action: 'RELEASE' },
+            claim: { action: 'INTENT_ON' },
+        });
+    });
+
+    it('uses the wedge mode when wedge is true', () => {
+        const { resolveVendor } = load(undefined);
+        const resolved = resolveVendor('v', { ...base, wedge: true });
+        expect(resolved.claim).toEqual({ action: 'KEYS_ON' });
+        expect(resolved.wedge).toBe(true);
+    });
+
+    it('lets a mode replace setup, claim or release', () => {
+        const { resolveVendor } = load(undefined);
+        const resolved = resolveVendor('v', {
+            ...base,
+            modes: { intent: { setup: { action: 'MODE_SETUP' }, release: { action: 'MODE_RELEASE' } } },
+        });
+        expect(resolved.setup).toEqual({ action: 'MODE_SETUP' });
+        expect(resolved.release).toEqual({ action: 'MODE_RELEASE' });
+    });
+
+    it('keeps the entry as is when it has no modes or no matching mode', () => {
+        const { resolveVendor } = load(undefined);
+        const plain = { ...entry({ brandContains: ['x'] }), claim: { action: 'CLAIM' } };
+        expect(resolveVendor('v', plain).claim).toEqual({ action: 'CLAIM' });
+        expect(resolveVendor('v', { ...plain, wedge: true, modes: { intent: {} } }).claim).toEqual({ action: 'CLAIM' });
     });
 });
 
@@ -106,7 +154,21 @@ describe('initIntentScanner', () => {
         const applied = native.applyConfig.mock.calls[0][0];
         expect(applied.id).toBe('honeywell');
         expect(applied.claim.action).toBe('com.honeywell.aidc.action.ACTION_CLAIM_SCANNER');
+        expect(applied.claim.extras['com.honeywell.aidc.extra.EXTRA_PROPERTIES'].DPR_DATA_INTENT).toBe(true);
+        expect(applied.modes).toBeUndefined();
         expect(native.hasPackages).not.toHaveBeenCalled();
+    });
+
+    it('applies the wedge mode when the vendor sets wedge to true', async () => {
+        const native = createNativeMock({ manufacturer: 'Honeywell', brand: 'Honeywell' });
+        const { initIntentScanner, getActiveVendors } = load(native);
+        const honeywell = getActiveVendors().honeywell;
+        await initIntentScanner({ honeywell: { ...honeywell, wedge: true } });
+        const applied = native.applyConfig.mock.calls[0][0];
+        expect(applied.wedge).toBe(true);
+        expect(applied.claim.extras['com.honeywell.aidc.extra.EXTRA_PROPERTIES'].DPR_WEDGE).toBe(true);
+        expect(applied.claim.extras['com.honeywell.aidc.extra.EXTRA_PROPERTIES'].DPR_DATA_INTENT).toBe(false);
+        expect(applied.modes).toBeUndefined();
     });
 
     it('matches case-insensitively by brand', async () => {

@@ -1,13 +1,10 @@
 # react-native-intent-scanner
 
-A barcode scanner library for React Native on Android. It works with the built-in scanners on Zebra, Honeywell, Urovo and Datalogic devices.
+A barcode scanner library for React Native on Android. It works with the built-in scanners on Zebra, Honeywell, Urovo, Datalogic, Newland, Unitech, M3 Mobile, Seuic, Chainway and iData devices.
 
-It receives scans from the vendor's own scanner service through Android broadcasts (intents), so no vendor SDK is bundled.
+It receives scans from the vendor's own scanner service through Android broadcasts (intents), so no vendor SDK is bundled. Everything vendor-specific (how to detect the device, what to listen to, which settings to send) is in JSON, so a new device model needs a JSON entry, not a new release.
 
-- **App-level listening:** after `initIntentScanner` matches a vendor, the native module registers the scan receiver and sends the vendor's `claim` commands while the app is in the foreground. It sends `release` and unregisters when the app goes to the background or is killed. Screens do not claim or release anything.
-- **Per-vendor config:** which intents to listen to, which extras hold the barcode, and the claim, release and setup commands are all set in JSON. The library ships a predefined list, and the app can update it at runtime with a list it fetches itself.
-- **Symbologies:** the barcode formats each scanner reads are part of that JSON. Zebra sets them through DataWedge `SET_CONFIG` and Honeywell through `EXTRA_PROPERTIES`.
-- **Supported versions:** React Native 0.63 up to the latest release, on both the old architecture and the New Architecture (bridgeless) through the legacy module interop. Android only.
+Supports React Native 0.63 up to the latest release, on both the old architecture and the New Architecture (bridgeless) through the legacy module interop. Android only.
 
 ## Install
 
@@ -35,9 +32,35 @@ The library manifest registers an exported receiver for `com.intentscanner.SCAN`
 </manifest>
 ```
 
+## How it works
+
+1. **App start:** the app calls `initIntentScanner`, optionally with a vendor list it fetched itself.
+2. **Detect:** the library matches the device against the vendor list by manufacturer, brand or installed packages. On a phone nothing matches and the library does nothing else.
+3. **Configure:** the library sends the vendor's `setup` commands (barcode formats, and on Zebra the app's DataWedge profile).
+4. **Foreground:** the library registers its scan receiver and sends the vendor's `claim` commands, which set the output mode chosen by the vendor's `wedge` flag.
+5. **Scan:** each scan goes only to the screen that is in focus and uses the scanner.
+6. **Background:** the library sends `release` and unregisters the receiver. Screens never claim or release anything themselves.
+
+### No manual setup on the device
+
+Nothing has to be set by hand on the device. The library applies the settings from the vendor JSON and keeps them applied:
+
+| Vendor                                                  | What the library does                                                                                                                                                                         |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Zebra                                                   | Creates a DataWedge profile named after the app and tied to it on the first run (DataWedge 6.4+). It updates the barcode formats at every start and the output mode at every foreground start |
+| Honeywell                                               | No profile to create. The barcode formats and the output mode go with every claim                                                                                                             |
+| Urovo                                                   | Updates the device's active scanner profile (`Default`)                                                                                                                                       |
+| Datalogic, Newland, Unitech, M3, Seuic, Chainway, iData | No profile. The settings are applied to the device directly                                                                                                                                   |
+
+The output mode is sent again on every foreground start. If a user changes it on the device, or the device misses a command, it is set again the next time the app comes to the front. A change to the vendor JSON (formats or `wedge`) takes effect the next time the app starts.
+
+The one exception is M3. Its "Intent Output" switch has no documented broadcast, so it must be on in the ScanEmul profile (see [Output mode](#output-mode)).
+
 ## Usage
 
-At startup, fetch the remote vendor list in the app and pass it to `initIntentScanner`. If the fetch fails, call it with no list:
+### 1. Initialize at startup
+
+Fetch the remote vendor list in the app and pass it to `initIntentScanner`. If the fetch fails, call it with no list:
 
 ```ts
 import { initIntentScanner } from 'react-native-intent-scanner';
@@ -67,16 +90,7 @@ result     : { a, b*, c, e, f, g }
 
 The scanner is never claimed before `initIntentScanner` is called, so the first scan always uses the merged list. Before init, no receiver is registered and `getScannerStatus()` returns `configured: false`, so scans before init are not delivered. There is no timeout in the library, so the app must call `initIntentScanner` on both the success and the failure path, and should set a timeout on its own request. Calling it again merges the new list and re-applies the config.
 
-### Scanner detection
-
-Android has no standard flag for a built-in barcode scanner, so detection is driven entirely by the vendor list, with no vendor-specific code:
-
-1. `Build.MANUFACTURER` or `Build.BRAND` contains one of a vendor's `match.manufacturerContains` / `match.brandContains` values, or
-2. one of a vendor's `match.packages` is installed.
-
-A match means `hasScanner: true`. No match means `hasScanner: false`, and the library then claims nothing and registers no receiver. A new PDA model is supported by adding an entry to the remote list.
-
-Then scan from a screen:
+### 2. Scan from a screen
 
 ```ts
 import { useIntentScanner } from 'react-native-intent-scanner';
@@ -132,7 +146,11 @@ A React Native `Modal` does not blur the screen below it. With D using the scann
 | No scanner, D should keep scanning  | Not needed      | D                                        |
 | No scanner, scans should be blocked | `!modalVisible` | Nobody                                   |
 
-Lower-level API:
+### 3. Keyboard wedge mode (optional)
+
+By default (`wedge: false`), scans arrive through `onScan` and nothing is typed into inputs. If a vendor entry sets `wedge: true`, the device types each scan instead. `getScannerStatus()` then returns `wedge: true`. The app should render a hidden input and pass its text to `emitWedgeScan`, which delivers it to the same handlers as an intent scan. See [Output mode](#output-mode).
+
+### Lower-level API
 
 | Export                | Purpose                                                                                                                                                             |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -143,7 +161,119 @@ Lower-level API:
 | `emitWedgeScan(data)` | Feed keyboard-wedge input into the same scan event.                                                                                                                 |
 | `getDeviceInfo()`     | Returns `manufacturer`, `brand`, `model`, `sdkInt` and `packageName`.                                                                                               |
 
-## Vendor JSON
+## Scanner detection
+
+Android has no standard flag for a built-in barcode scanner, so detection is driven entirely by the vendor list, with no vendor-specific code:
+
+1. `Build.MANUFACTURER` or `Build.BRAND` contains one of a vendor's `match.manufacturerContains` / `match.brandContains` values, or
+2. one of a vendor's `match.packages` is installed.
+
+A match means `hasScanner: true`. No match means `hasScanner: false`, and the library then claims nothing and registers no receiver. A new PDA model is supported by adding an entry to the remote list.
+
+## Supported vendors
+
+The predefined vendors are in [src/predefined-vendors.json](src/predefined-vendors.json). Their values come from vendor documentation. Honeywell (EDA52) and Urovo (DT50) were also checked on devices; the other vendors have not been tested on a device yet.
+
+| Vendor    | Scan intent                                                                                  | `setup` (once)                                                                                             |
+| --------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Zebra     | Own action, `com.symbol.datawedge.data_string`                                               | Creates a DataWedge profile tied to the app and enables the symbologies (DataWedge 6.4+)                   |
+| Honeywell | Own action, `data`                                                                           | None. Symbologies and output go in the claim's `EXTRA_PROPERTIES`; `release` uses `ACTION_RELEASE_SCANNER` |
+| Urovo     | `android.intent.ACTION_DECODE_DATA`, `barcode_string`                                        | Enables the symbologies (device-wide)                                                                      |
+| Datalogic | `com.datalogic.decodewedge.decode_action`, `com.datalogic.decode.intentwedge.barcode_string` | Enables the symbologies (Datalogic SDK 1.32+ on the device)                                                |
+| M3 Mobile | `com.android.server.scannerservice.broadcast`, `m3scannerdata`                               | None                                                                                                       |
+| Seuic     | `com.android.server.scannerservice.broadcast`, `scannerdata`                                 | None                                                                                                       |
+| Newland   | `nlscan.action.SCANNER_RESULT`, `SCAN_BARCODE1`                                              | Enables the symbologies                                                                                    |
+| Unitech   | `unitech.scanservice.data`, `text`                                                           | None                                                                                                       |
+| Chainway  | `com.scanner.broadcast`, `data`                                                              | None. Output commands are sent to `com.rscja.scanner`                                                      |
+| iData     | `android.intent.action.SCANRESULT`, `value`                                                  | None                                                                                                       |
+
+## Output mode
+
+A built-in scanner can hand a scan to the app in three ways:
+
+| Mode                           | What the device does                                                    | Used by the library                    |
+| ------------------------------ | ----------------------------------------------------------------------- | -------------------------------------- |
+| **Intent**                     | Sends the barcode in a broadcast intent. Nothing is typed on screen     | Yes, when `wedge` is `false` (default) |
+| **Keystroke** (keyboard wedge) | Types the barcode into the focused input, as if it came from a keyboard | Yes, when `wedge` is `true`            |
+| **Keystroke and intent**       | Does both, so one scan arrives twice                                    | Never                                  |
+
+- **Intent:** the library receives the scan and passes it to the focused screen's `onScan`. Text inputs are never touched, so the app decides what to do with every scan. Use this for apps built around scan handlers.
+- **Keystroke:** the scan behaves like typed text, so it only works where an input has focus. The app has to render a hidden input and pass its text to `emitWedgeScan`. Use it only for a device that cannot send intents.
+
+Every predefined vendor has an `intent` mode and a `wedge` mode. The vendor's `wedge` flag picks one, and its commands are sent on every foreground start.
+
+| `wedge`           | Device output            | How the app gets the scan                                       |
+| ----------------- | ------------------------ | --------------------------------------------------------------- |
+| `false` (default) | Intent on, keystroke off | `onScan`; nothing is typed into the focused input               |
+| `true`            | Keystroke on, intent off | The device types the scan; the app passes it to `emitWedgeScan` |
+
+The combined "keystroke and intent" output is never used, because one scan would then reach the app twice: typed into the focused input and delivered to `onScan`.
+
+| Vendor    | Key                                                                                                                  | Intent mode                                     | Wedge mode               |
+| --------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------ |
+| Zebra     | `intent_output_enabled` (INTENT plug-in)                                                                             | `"true"`                                        | `"false"`                |
+| Zebra     | `keystroke_output_enabled` (KEYSTROKE plug-in)                                                                       | `"false"`                                       | `"true"`                 |
+| Honeywell | `DPR_DATA_INTENT` (claim `EXTRA_PROPERTIES`)                                                                         | `true`                                          | `false`                  |
+| Honeywell | `DPR_WEDGE` (claim `EXTRA_PROPERTIES`)                                                                               | `false`                                         | `true`                   |
+| Urovo     | `WEDGE_KEYBOARD_ENABLE` (`keyInt` 70000)                                                                             | `0`                                             | `1`                      |
+| Urovo     | `WEDGE_INTENT_ENABLE` (`keyInt` 70002)                                                                               | `1`                                             | `0`                      |
+| Urovo     | `WEDGE_INTENT_DELIVERY_MODE` (`keyInt` 199990)                                                                       | `2` (broadcast)                                 | Not sent                 |
+| Datalogic | `WEDGE_KEYBOARD_ENABLE`, `WEDGE_INTENT_ENABLE` (`CHANGED_MAP`)                                                       | `false`, `true`                                 | `true`, `false`          |
+| Newland   | `EXTRA_SCAN_MODE` (`ACTION_BAR_SCANCFG`)                                                                             | `3` (broadcast)                                 | `2` (keystroke)          |
+| Unitech   | `scan2key` (`unitech.scanservice.scan2key_setting`)                                                                  | `false`                                         | `true`                   |
+| M3 Mobile | `output_mode_value` (`scannerservice.settingchange`, `setting` = `output_mode`)                                      | `3` (no keyboard; also copies to the clipboard) | `2` (keyboard emulation) |
+| Seuic     | `barcode_send_mode` (`com.android.scanner.service_settings`)                                                         | `"BROADCAST"`                                   | `"EMUKEY"`               |
+| iData     | `barcode_send_mode` (`com.android.scanner.service_settings`)                                                         | `"BROADCAST"`                                   | `"EMUKEY"`               |
+| iData     | `android.intent.action.BARCODEOUTPUT`                                                                                | `1` (broadcast)                                 | `2` (keystroke)          |
+| Chainway  | `mode` (`com.rscja.scanner.action.OUTPUT_BARCODE_RFID`; `android.intent.action.OUTPUT_BARCODE_RFID` below Android 9) | `2` (broadcast)                                 | `3` (HID keyboard)       |
+
+On Urovo, the DataWedge settings screen shows these values as "Output Mode": Intent output (keyboard 0, intent 1), Keystroke output (1, 0), or Keystroke and Intent output (1, 1). A screen that was already open does not refresh after a change.
+
+On M3, intent mode can only turn keyboard output off. "Intent Output" itself has no documented broadcast and must be on in the ScanEmul profile.
+
+Sources for the output keys:
+
+- **Official vendor docs:** Zebra, Datalogic, Newland, Unitech (Android Programming Manual) and M3 (SDK manual).
+- **Urovo:** checked on a DT50 (see below).
+- **Seuic:** a Seuic-branded interface document that is not hosted on seuic.com.
+- **Chainway:** the broadcast format is read from Chainway's own SDK library. Chainway documents only the SDK call `setOutputMode`.
+- **iData:** community projects only; iData publishes no documentation for it.
+- **Honeywell:** `DPR_WEDGE` comes from a Data Collection Service property dump. It is not in the public SDK documentation, and its effect when sent with `ACTION_CLAIM_SCANNER` has not yet been checked on a device.
+
+## Barcode formats
+
+Every value below is set in [src/predefined-vendors.json](src/predefined-vendors.json). A remote vendor list can override any of them per vendor.
+
+### Formats
+
+✅ means the library turns the format on. The cell shows the key it sends. Formats not in this table are left at the vendor default.
+
+| Format                   | What it is                                                 | Zebra (`decoder_*`, `"true"`) | Honeywell (`EXTRA_PROPERTIES`, `true`) | Datalogic (`CHANGED_MAP`, `=true`) | Newland (`CODE_ID` + `Enable`, `"1"`) | Urovo (`keyInt`, `valueInt` 1) |
+| ------------------------ | ---------------------------------------------------------- | ----------------------------- | -------------------------------------- | ---------------------------------- | ------------------------------------- | ------------------------------ |
+| Code 128                 | 1D, letters and digits; most shipping and warehouse labels | ✅ `decoder_code128`          | ✅ `DEC_CODE128_ENABLED`               | ✅ `CODE128_ENABLE`                | ✅ `CODE128`                          | ✅ `1032`                      |
+| Code 39                  | 1D, older alphanumeric labels                              | ✅ `decoder_code39`           | ✅ `DEC_CODE39_ENABLED`                | ✅ `CODE39_ENABLE`                 | ✅ `CODE39`                           | ✅ `256`                       |
+| Code 93                  | 1D, denser Code 39; off by default on several vendors      | ✅ `decoder_code93`           | ✅ `DEC_CODE93_ENABLED`                | ✅ `CODE93_ENABLE`                 | ✅ `CODE93`                           | ✅ `1024`                      |
+| EAN-13                   | 1D, 13-digit retail product code                           | ✅ `decoder_ean13`            | ✅ `DEC_EAN13_ENABLED`                 | ✅ `EAN13_ENABLE`                  | ✅ `EAN13`                            | ✅ `1296`                      |
+| EAN-8                    | 1D, 8-digit retail code for small packs                    | ✅ `decoder_ean8`             | ✅ `DEC_EAN8_ENABLED`                  | ✅ `EAN8_ENABLE`                   | ✅ `EAN8`                             | ✅ `1304`                      |
+| UPC-A                    | 1D, 12-digit US retail code                                | ✅ `decoder_upca`             | ✅ `DEC_UPCA_ENABLE`                   | ✅ `UPCA_ENABLE`                   | ✅ `UPCA`                             | ✅ `1280`                      |
+| UPC-E                    | 1D, compressed UPC-A                                       | ✅ `decoder_upce0`            | ✅ `DEC_UPCE0_ENABLED`                 | ✅ `UPCE_ENABLE`                   | ✅ `UPCE`                             | ✅ `1288`                      |
+| Interleaved 2 of 5 (ITF) | 1D, digits only; cartons (ITF-14)                          | ✅ `decoder_i2of5`            | ✅ `DEC_I25_ENABLED`                   | ✅ `I25_ENABLE`                    | ✅ `ITF`                              | ✅ `528`                       |
+| QR Code                  | 2D, square; URLs and IDs                                   | ✅ `decoder_qrcode`           | ✅ `DEC_QR_ENABLED`                    | ✅ `QRCODE_ENABLE`                 | ✅ `QR`                               | ✅ `2832`                      |
+| Data Matrix              | 2D, small square; parts and pharma                         | ✅ `decoder_datamatrix`       | ✅ `DEC_DATAMATRIX_ENABLED`            | ✅ `DATAMATRIX_ENABLE`             | ✅ `DM`                               | ✅ `2816`                      |
+| PDF417                   | 2D, stacked rows; IDs and shipping documents               | ✅ `decoder_pdf417`           | ✅ `DEC_PDF417_ENABLED`                | ✅ `PDF417_ENABLE`                 | ✅ `PDF417`                           | ✅ `2560`                      |
+
+### Check digit
+
+The check digit is the last digit of EAN/UPC codes. "Transmit" means it is kept in `scan.data`; without it the value is one digit shorter.
+
+| Check digit | Zebra                                 | Honeywell                           | Datalogic             | Newland (`TrsmtChkChar`, `"1"`) | Urovo     |
+| ----------- | ------------------------------------- | ----------------------------------- | --------------------- | ------------------------------- | --------- |
+| EAN-13      | Not configurable in DataWedge         | ✅ `DEC_EAN13_CHECK_DIGIT_TRANSMIT` | ✅ `EAN13_SEND_CHECK` | ✅ `EAN13`                      | ✅ `1302` |
+| EAN-8       | Not configurable in DataWedge         | ✅ `DEC_EAN8_CHECK_DIGIT_TRANSMIT`  | ✅ `EAN8_SEND_CHECK`  | ✅ `EAN8`                       | ✅ `1305` |
+| UPC-A       | ✅ `decoder_upca_report_check_digit`  | ✅ `DEC_UPCA_CHECK_DIGIT_TRANSMIT`  | ✅ `UPCA_SEND_CHECK`  | ✅ `UPCA`                       | ✅ `1282` |
+| UPC-E       | ✅ `decoder_upce0_report_check_digit` | ✅ `DEC_UPCE_CHECK_DIGIT_TRANSMIT`  | ✅ `UPCE_SEND_CHECK`  | ✅ `UPCE`                       | ✅ `1289` |
+
+## Vendor JSON reference
 
 The predefined file and the remote file use the same format: one object, keyed by vendor id. Matching follows key order.
 
@@ -162,12 +292,15 @@ The predefined file and the remote file use the same format: one object, keyed b
         "byteExtras": [],
         "targetPackage": "com.symbol.datawedge",
         "setup": [{ "action": "...", "extras": {} }],
-        "claim": { "action": "...", "extras": {} },
-        "release": { "action": "..." }
+        "release": { "action": "..." },
+        "modes": {
+            "intent": { "claim": [{ "action": "...", "extras": {} }] },
+            "wedge": { "claim": [{ "action": "...", "extras": {} }] }
+        }
     },
-    "sunmi": {
-        "match": { "manufacturerContains": ["sunmi"], "packages": ["com.sunmi.scanner"] },
-        "listenActions": ["com.sunmi.scanner.ACTION_DATA_CODE_RECEIVED"],
+    "acme": {
+        "match": { "manufacturerContains": ["acme"], "packages": ["com.acme.scanner"] },
+        "listenActions": ["com.acme.scanner.ACTION_SCAN"],
         "listenCategory": "",
         "dataExtras": ["data"]
     }
@@ -187,97 +320,42 @@ The fields work as follows:
     - Arrays of strings, ints or booleans become typed arrays.
     - Whole numbers become `int`.
 - **Package name:** `{packageName}` is replaced with the app's package name in any string value.
-- **Keyboard wedge (`wedge`):** optional, defaults to `false`. When `true`, `getScannerStatus()` returns `wedge: true`, so the app can render a hidden input and pass its text to `emitWedgeScan`. No predefined vendor sets it.
+- **Keyboard wedge (`wedge`):** optional, defaults to `false`. It picks the output mode (see [Output mode](#output-mode)). When `true`, `getScannerStatus()` returns `wedge: true`, so the app can render a hidden input and pass its text to `emitWedgeScan`. No predefined vendor sets it.
+- **Modes (`modes`):** optional. `modes.intent` is used when `wedge` is `false`, `modes.wedge` when it is `true`. Each can hold `setup`, `claim` and `release`, which replace the vendor's own fields of the same name. The predefined vendors put their output commands in each mode's `claim`, so the output mode is set again on every foreground start.
 
-The predefined vendors are in [src/predefined-vendors.json](src/predefined-vendors.json). Their values come from vendor documentation; Honeywell (EDA52) and Urovo (DT50) were also checked on devices.
+### Other settings
 
-| Vendor       | Scan intent                                                                                                 | Device setup                                                                                                                         |
-| ------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Zebra        | Own action, `com.symbol.datawedge.data_string`                                                              | None. `setup` creates a DataWedge profile tied to the app (DataWedge 6.4+).                                                          |
-| Honeywell    | Own action, `data`                                                                                          | None. `claim` / `release` use `ACTION_CLAIM_SCANNER` / `ACTION_RELEASE_SCANNER` with `EXTRA_PROPERTIES`.                             |
-| Urovo        | `android.intent.ACTION_DECODE_DATA`, `barcode_string`                                                       | Output mode set to Intent. `setup` enables the symbologies and turns keyboard output off (`WEDGE_KEYBOARD_ENABLE` = 0, device-wide). |
-| Datalogic    | `com.datalogic.decodewedge.decode_action`, `com.datalogic.decode.intentwedge.barcode_string`                | Intent Wedge enabled (off by default). `setup` enables the symbologies (Datalogic SDK 1.32+ on the device).                          |
-| Sunmi        | `com.sunmi.scanner.ACTION_DATA_CODE_RECEIVED`, `data`                                                       | None, broadcast output is on by default.                                                                                             |
-| M3 Mobile    | `com.android.server.scannerservice.broadcast`, `m3scannerdata`                                              | Intent Output enabled in the scanner profile.                                                                                        |
-| Seuic        | `com.android.server.scannerservice.broadcast`, `scannerdata`                                                | Barcode send mode set to broadcast.                                                                                                  |
-| Newland      | `nlscan.action.SCANNER_RESULT`, `SCAN_BARCODE1`                                                             | Output mode set to broadcast. `setup` enables the symbologies.                                                                       |
-| Unitech      | `unitech.scanservice.data`, `text`                                                                          | `scan2key` disabled.                                                                                                                 |
-| CipherLab    | `com.cipherlab.barcodebaseapi.PASS_DATA_2_APP`, `Decoder_Data`                                              | Keyboard emulation set to None.                                                                                                      |
-| Chainway     | `com.scanner.broadcast`, `data`                                                                             | Output mode set to broadcast.                                                                                                        |
-| iData        | `android.intent.action.SCANRESULT`, `value`                                                                 | Broadcast output enabled in iScan.                                                                                                   |
-| Point Mobile | `device.scanner.EVENT`, `EXTRA_EVENT_DECODE_VALUE`                                                          | Result type set to Intent Broadcast.                                                                                                 |
-| Bluebird     | `kr.co.bluebird.android.bbapi.action.BARCODE_CALLBACK_DECODING_DATA`, `EXTRA_BARCODE_DECODING_DATA` (bytes) | DataWedge mode enabled.                                                                                                              |
+| Vendor    | Key                        | Value                                | Meaning                                                          |
+| --------- | -------------------------- | ------------------------------------ | ---------------------------------------------------------------- |
+| Zebra     | `PROFILE_NAME`             | `{packageName}`                      | DataWedge profile named after the app                            |
+| Zebra     | `PROFILE_ENABLED`          | `"true"`                             | The profile is active                                            |
+| Zebra     | `CONFIG_MODE`              | `CREATE_IF_NOT_EXIST`, then `UPDATE` | Create the profile on first run, then update it                  |
+| Zebra     | `APP_LIST`                 | `{packageName}`, activities `*`      | The profile applies whenever any screen of the app is in front   |
+| Zebra     | `RESET_CONFIG`             | `"true"`                             | Reset the plug-in to DataWedge defaults before applying the list |
+| Zebra     | `scanner_selection`        | `"auto"`                             | Use the device's default scanner (built-in imager)               |
+| Zebra     | `scanner_input_enabled`    | `"true"`                             | Barcode input is on in this profile                              |
+| Zebra     | `intent_action`            | `com.intentscanner.SCAN`             | Action of that intent, which the library listens for             |
+| Zebra     | `intent_category`          | `android.intent.category.DEFAULT`    | Category of that intent                                          |
+| Zebra     | `intent_delivery`          | `"2"`                                | Deliver as a broadcast (0 = start activity, 1 = start service)   |
+| Honeywell | `EXTRA_SCANNER`            | `dcs.scanner.imager`                 | Claim the built-in imager                                        |
+| Honeywell | `EXTRA_PROFILE`            | `{packageName}`                      | Profile to use; if it does not exist, factory defaults are used  |
+| Honeywell | `DPR_DATA_INTENT_ACTION`   | `com.intentscanner.SCAN`             | Action of that intent                                            |
+| Honeywell | `DPR_DATA_INTENT_CATEGORY` | `android.intent.category.DEFAULT`    | Category of that intent                                          |
+| Honeywell | `DPR_LAUNCH_BROWSER`       | `false`                              | Do not open a browser when a URL is scanned                      |
 
-### Symbologies
+### Scope
 
-Every value below is set in [src/predefined-vendors.json](src/predefined-vendors.json). A remote vendor list can override any of them per vendor.
+| Vendor    | How it is sent                                                                                    | Where it applies                                                             |
+| --------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Zebra     | DataWedge `SET_CONFIG`: profile at init, output plug-ins on every foreground start                | The app's own profile only                                                   |
+| Honeywell | `EXTRA_PROPERTIES` on every claim                                                                 | Only while the app holds the scanner                                         |
+| Datalogic | One `configuration.COMMIT` with `CHANGED_MAP` = `"CODE128_ENABLE=true,..."`                       | Whole device (Datalogic SDK 1.32+)                                           |
+| Newland   | One `ACTION_BAR_SCANCFG` for the output mode, one `ACTION_BARCODE_CFG` per symbology setting      | Whole device                                                                 |
+| Urovo     | One `com.android.broadcast.uscanner.settings` per setting; output again on every foreground start | Active DataWedge profile, usually `Default`, so effectively the whole device |
 
-#### Barcode formats
+On Datalogic, Newland and Urovo the change stays after the app closes and affects other apps on the device. Symbology settings are only turned on. The output mode is set both ways, as described in [Output mode](#output-mode). Unitech, M3, Seuic, iData and Chainway output settings are device-wide as well.
 
-✅ means the library turns the format on. The cell shows the key it sends. Formats not in this table are left at the vendor default.
-
-| Format                   | What it is                                                 | Zebra (`decoder_*`, `"true"`) | Honeywell (`EXTRA_PROPERTIES`, `true`) | Datalogic (`CHANGED_MAP`, `=true`) | Newland (`CODE_ID` + `Enable`, `"1"`) | Urovo (`keyInt`, `valueInt` 1) |
-| ------------------------ | ---------------------------------------------------------- | ----------------------------- | -------------------------------------- | ---------------------------------- | ------------------------------------- | ------------------------------ |
-| Code 128                 | 1D, letters and digits; most shipping and warehouse labels | ✅ `decoder_code128`          | ✅ `DEC_CODE128_ENABLED`               | ✅ `CODE128_ENABLE`                | ✅ `CODE128`                          | ✅ `1032`                      |
-| Code 39                  | 1D, older alphanumeric labels                              | ✅ `decoder_code39`           | ✅ `DEC_CODE39_ENABLED`                | ✅ `CODE39_ENABLE`                 | ✅ `CODE39`                           | ✅ `256`                       |
-| Code 93                  | 1D, denser Code 39; off by default on several vendors      | ✅ `decoder_code93`           | ✅ `DEC_CODE93_ENABLED`                | ✅ `CODE93_ENABLE`                 | ✅ `CODE93`                           | ✅ `1024`                      |
-| EAN-13                   | 1D, 13-digit retail product code                           | ✅ `decoder_ean13`            | ✅ `DEC_EAN13_ENABLED`                 | ✅ `EAN13_ENABLE`                  | ✅ `EAN13`                            | ✅ `1296`                      |
-| EAN-8                    | 1D, 8-digit retail code for small packs                    | ✅ `decoder_ean8`             | ✅ `DEC_EAN8_ENABLED`                  | ✅ `EAN8_ENABLE`                   | ✅ `EAN8`                             | ✅ `1304`                      |
-| UPC-A                    | 1D, 12-digit US retail code                                | ✅ `decoder_upca`             | ✅ `DEC_UPCA_ENABLE`                   | ✅ `UPCA_ENABLE`                   | ✅ `UPCA`                             | ✅ `1280`                      |
-| UPC-E                    | 1D, compressed UPC-A                                       | ✅ `decoder_upce0`            | ✅ `DEC_UPCE0_ENABLED`                 | ✅ `UPCE_ENABLE`                   | ✅ `UPCE`                             | ✅ `1288`                      |
-| Interleaved 2 of 5 (ITF) | 1D, digits only; cartons (ITF-14)                          | ✅ `decoder_i2of5`            | ✅ `DEC_I25_ENABLED`                   | ✅ `I25_ENABLE`                    | ✅ `ITF`                              | ✅ `528`                       |
-| QR Code                  | 2D, square; URLs and IDs                                   | ✅ `decoder_qrcode`           | ✅ `DEC_QR_ENABLED`                    | ✅ `QRCODE_ENABLE`                 | ✅ `QR`                               | ✅ `2832`                      |
-| Data Matrix              | 2D, small square; parts and pharma                         | ✅ `decoder_datamatrix`       | ✅ `DEC_DATAMATRIX_ENABLED`            | ✅ `DATAMATRIX_ENABLE`             | ✅ `DM`                               | ✅ `2816`                      |
-| PDF417                   | 2D, stacked rows; IDs and shipping documents               | ✅ `decoder_pdf417`           | ✅ `DEC_PDF417_ENABLED`                | ✅ `PDF417_ENABLE`                 | ✅ `PDF417`                           | ✅ `2560`                      |
-
-#### Check digit
-
-The check digit is the last digit of EAN/UPC codes. "Transmit" means it is kept in `scan.data`; without it the value is one digit shorter.
-
-| Check digit | Zebra                                 | Honeywell                           | Datalogic             | Newland (`TrsmtChkChar`, `"1"`) | Urovo     |
-| ----------- | ------------------------------------- | ----------------------------------- | --------------------- | ------------------------------- | --------- |
-| EAN-13      | Not configurable in DataWedge         | ✅ `DEC_EAN13_CHECK_DIGIT_TRANSMIT` | ✅ `EAN13_SEND_CHECK` | ✅ `EAN13`                      | ✅ `1302` |
-| EAN-8       | Not configurable in DataWedge         | ✅ `DEC_EAN8_CHECK_DIGIT_TRANSMIT`  | ✅ `EAN8_SEND_CHECK`  | ✅ `EAN8`                       | ✅ `1305` |
-| UPC-A       | ✅ `decoder_upca_report_check_digit`  | ✅ `DEC_UPCA_CHECK_DIGIT_TRANSMIT`  | ✅ `UPCA_SEND_CHECK`  | ✅ `UPCA`                       | ✅ `1282` |
-| UPC-E       | ✅ `decoder_upce0_report_check_digit` | ✅ `DEC_UPCE_CHECK_DIGIT_TRANSMIT`  | ✅ `UPCE_SEND_CHECK`  | ✅ `UPCE`                       | ✅ `1289` |
-
-#### Other settings
-
-| Vendor    | Key                                      | Value                                | Meaning                                                                                |
-| --------- | ---------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------- |
-| Zebra     | `PROFILE_NAME`                           | `{packageName}`                      | DataWedge profile named after the app                                                  |
-| Zebra     | `PROFILE_ENABLED`                        | `"true"`                             | The profile is active                                                                  |
-| Zebra     | `CONFIG_MODE`                            | `CREATE_IF_NOT_EXIST`, then `UPDATE` | Create the profile on first run, then update it                                        |
-| Zebra     | `APP_LIST`                               | `{packageName}`, activities `*`      | The profile applies whenever any screen of the app is in front                         |
-| Zebra     | `RESET_CONFIG`                           | `"true"`                             | Reset the plug-in to DataWedge defaults before applying the list                       |
-| Zebra     | `scanner_selection`                      | `"auto"`                             | Use the device's default scanner (built-in imager)                                     |
-| Zebra     | `scanner_input_enabled`                  | `"true"`                             | Barcode input is on in this profile                                                    |
-| Zebra     | `intent_output_enabled`                  | `"true"`                             | Send each scan as an intent                                                            |
-| Zebra     | `intent_action`                          | `com.intentscanner.SCAN`             | Action of that intent, which the library listens for                                   |
-| Zebra     | `intent_category`                        | `android.intent.category.DEFAULT`    | Category of that intent                                                                |
-| Zebra     | `intent_delivery`                        | `"2"`                                | Deliver as a broadcast (0 = start activity, 1 = start service)                         |
-| Zebra     | `keystroke_output_enabled`               | `"false"`                            | Do not type the scan into the focused input                                            |
-| Honeywell | `EXTRA_SCANNER`                          | `dcs.scanner.imager`                 | Claim the built-in imager                                                              |
-| Honeywell | `EXTRA_PROFILE`                          | `{packageName}`                      | Profile to use; if it does not exist, factory defaults are used                        |
-| Honeywell | `DPR_DATA_INTENT`                        | `true`                               | Send each scan as an intent                                                            |
-| Honeywell | `DPR_DATA_INTENT_ACTION`                 | `com.intentscanner.SCAN`             | Action of that intent                                                                  |
-| Honeywell | `DPR_DATA_INTENT_CATEGORY`               | `android.intent.category.DEFAULT`    | Category of that intent                                                                |
-| Honeywell | `DPR_LAUNCH_BROWSER`                     | `false`                              | Do not open a browser when a URL is scanned                                            |
-| Urovo     | `WEDGE_KEYBOARD_ENABLE` (`keyInt` 70000) | `0`                                  | Do not type the scan into the focused input; scans arrive only as `ACTION_DECODE_DATA` |
-
-Scope differs by vendor:
-
-| Vendor    | How it is sent                                                              | Where it applies                                                             |
-| --------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Zebra     | DataWedge `SET_CONFIG`, once at init                                        | The app's own profile only                                                   |
-| Honeywell | `EXTRA_PROPERTIES` on every claim                                           | Only while the app holds the scanner                                         |
-| Datalogic | One `configuration.COMMIT` with `CHANGED_MAP` = `"CODE128_ENABLE=true,..."` | Whole device (Datalogic SDK 1.32+)                                           |
-| Newland   | One `ACTION_BARCODE_CFG` per setting                                        | Whole device                                                                 |
-| Urovo     | One `com.android.broadcast.uscanner.settings` per setting                   | Active DataWedge profile, usually `Default`, so effectively the whole device |
-
-On Datalogic, Newland and Urovo the change stays after the app closes and affects other apps on the device. The library only turns settings on, except Urovo keyboard output, which it turns off.
-
-#### Defaults checked on devices
+## Checked on devices
 
 Urovo DT50 (from `/system/etc/scanner_default_property.xml` and an exported profile):
 
@@ -288,6 +366,7 @@ Urovo DT50 (from `/system/etc/scanner_default_property.xml` and an exported prof
 | UPC-E           | On              | **Off**                             |
 | QR Code         | On              | On                                  |
 | Keyboard output | On              | On (before the keyboard test)       |
+| Intent output   | On (broadcast)  | On (broadcast)                      |
 
 The other formats in the table above are on in the factory file. The exported profile shows that a device can differ from the factory file, so the library sets every format explicitly.
 
@@ -307,17 +386,17 @@ Newland documents Code 93 as off by default.
 
 On the other vendors, no documented broadcast for symbologies was found, so set them on the device or through MDM:
 
-- **Sunmi, CipherLab, Chainway, Point Mobile:** SDK or AIDL only, or the scanner settings app.
+- **Chainway:** SDK only, or the scanner settings app.
 - **Unitech:** `unitech.scanservice.setting` exists but needs `byte` extras and engine-specific parameter numbers, which the vendor JSON cannot express.
-- **iData, M3 Mobile, Seuic, Bluebird:** no public documentation of the keys.
+- **iData, M3 Mobile, Seuic:** no public documentation of the keys.
 
 Every Honeywell `DEC_*` name in the table was confirmed on an EDA52 (Android 13): the Data Collection Service logs its full property list on claim, and the claim's `EXTRA_PROPERTIES` were accepted without error.
 
 The Urovo broadcast is not in Urovo's documentation. It is handled by the `BCSetScanService` in the system app `com.ubx.usdk.profile`, which passes `keyInt` / `valueInt` to `ScanManager.setParameterInts`. The PropertyID numbers come from the device's `/system/etc/scanner_default_property.xml`. It was checked on a DT50 (Android 13, `SQ53ST_WE_EX__DS__R01_U_260721_01`); other models and firmware may differ.
 
-The Sunmi, Newland, Unitech, CipherLab, Chainway, iData, Point Mobile, Bluebird, M3 and Seuic entries have not been tested on a device.
+## Development
 
-## Tests
+### Tests
 
 ```sh
 npm install
@@ -327,13 +406,13 @@ npm run typecheck
 
 The tests use Jest with `react-native` mocked, so no device or emulator is needed. `.npmrc` sets `legacy-peer-deps` so that npm does not install the latest `react-native` and React as peers.
 
-| File                                                                         | What it checks                                                                                                                                                                                                  |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`__tests__/vendors.test.ts`](__tests__/vendors.test.ts)                     | Merge of predefined and remote vendors, invalid entries, device and package matching, phones, iOS, native failures                                                                                              |
-| [`__tests__/dispatcher.test.ts`](__tests__/dispatcher.test.ts)               | Scans go only to the top handler: screens, modals, focus order, native subscription lifecycle                                                                                                                   |
-| [`__tests__/useIntentScanner.test.ts`](__tests__/useIntentScanner.test.ts)   | The hook registers only while `active`, and uses the latest `onScan` without re-registering                                                                                                                     |
-| [`__tests__/native.test.ts`](__tests__/native.test.ts)                       | Behaviour without the native module and on iOS, status, wedge input, scan event subscription                                                                                                                    |
-| [`__tests__/predefinedVendors.test.ts`](__tests__/predefinedVendors.test.ts) | Every predefined vendor is valid; every `match.packages` entry is in both manifests' `<queries>`; the vendor-specific values (DataWedge strings, Honeywell booleans, Urovo IDs, Datalogic and Newland commands) |
+| File                                                                         | What it checks                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`__tests__/vendors.test.ts`](__tests__/vendors.test.ts)                     | Merge of predefined and remote vendors, invalid entries, device and package matching, phones, iOS, native failures, intent or wedge mode selection                                                                                                                                           |
+| [`__tests__/dispatcher.test.ts`](__tests__/dispatcher.test.ts)               | Scans go only to the top handler: screens, modals, focus order, native subscription lifecycle                                                                                                                                                                                                |
+| [`__tests__/useIntentScanner.test.ts`](__tests__/useIntentScanner.test.ts)   | The hook registers only while `active`, and uses the latest `onScan` without re-registering                                                                                                                                                                                                  |
+| [`__tests__/native.test.ts`](__tests__/native.test.ts)                       | Behaviour without the native module and on iOS, status, wedge input, scan event subscription                                                                                                                                                                                                 |
+| [`__tests__/predefinedVendors.test.ts`](__tests__/predefinedVendors.test.ts) | Every predefined vendor is valid; every `match.packages` entry is in both manifests' `<queries>`; every vendor has an intent mode and a wedge mode with the right output keys; the vendor-specific values (DataWedge strings, Honeywell booleans, Urovo IDs, Datalogic and Newland commands) |
 
 The Java code is not unit-tested. It compiles against React Native 0.63, 0.84 and 0.88, but has not yet run inside an app on a device; the vendor intents themselves were checked on a Honeywell EDA52 and a Urovo DT50.
 

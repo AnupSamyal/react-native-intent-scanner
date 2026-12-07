@@ -53,7 +53,14 @@ export type ScannerVendorConfig = {
     release?: ScannerCommand | ScannerCommand[];
 };
 
-export type ScannerVendorEntry = Omit<ScannerVendorConfig, 'id'>;
+export type ScannerVendorMode = Pick<ScannerVendorConfig, 'setup' | 'claim' | 'release'>;
+
+export type ScannerVendorEntry = Omit<ScannerVendorConfig, 'id'> & {
+    modes?: {
+        intent?: ScannerVendorMode;
+        wedge?: ScannerVendorMode;
+    };
+};
 
 export type ScannerVendorMap = {
     [id: string]: ScannerVendorEntry;
