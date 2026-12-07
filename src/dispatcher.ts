@@ -1,20 +1,20 @@
 import { addScanListener } from './native';
-import type { ScanResult } from './types';
+import type { TScanResult } from './types';
 
-type ScanHandler = (scan: ScanResult) => void;
+type TScanHandler = (scan: TScanResult) => void;
 
-const handlers: ScanHandler[] = [];
+const handlers: TScanHandler[] = [];
 
 let removeNativeListener: (() => void) | null = null;
 
-const dispatch = (scan: ScanResult): void => {
+const dispatch = (scan: TScanResult): void => {
     const top = handlers[handlers.length - 1];
     if (top && scan?.data) {
         top(scan);
     }
 };
 
-export const addScanHandler = (handler: ScanHandler): (() => void) => {
+export const addScanHandler = (handler: TScanHandler): (() => void) => {
     handlers.push(handler);
     if (!removeNativeListener) {
         removeNativeListener = addScanListener(dispatch);

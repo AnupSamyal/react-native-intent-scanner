@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 
 import { addScanHandler } from './dispatcher';
-import type { ScanResult } from './types';
+import type { TScanResult } from './types';
 
-export const useIntentScanner = (onScan: (scan: ScanResult) => void, active: boolean = true): void => {
+export const useIntentScanner = (onScan: (scan: TScanResult) => void, active: boolean = true): void => {
     const onScanRef = useRef(onScan);
     onScanRef.current = onScan;
 

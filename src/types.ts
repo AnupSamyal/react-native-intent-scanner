@@ -1,10 +1,10 @@
-export type ScanResult = {
+export type TScanResult = {
     data: string;
     type?: string;
     source?: string;
 };
 
-export type ScannerDeviceInfo = {
+export type TScannerDeviceInfo = {
     manufacturer: string;
     brand: string;
     model: string;
@@ -12,35 +12,35 @@ export type ScannerDeviceInfo = {
     packageName: string;
 };
 
-export type ScannerExtraValue =
+export type TScannerExtraValue =
     | string
     | number
     | boolean
     | string[]
     | number[]
     | boolean[]
-    | ScannerExtras
-    | ScannerExtras[];
+    | TScannerExtras
+    | TScannerExtras[];
 
-export type ScannerExtras = {
-    [key: string]: ScannerExtraValue;
+export type TScannerExtras = {
+    [key: string]: TScannerExtraValue;
 };
 
-export type ScannerCommand = {
+export type TScannerCommand = {
     action: string;
-    extras?: ScannerExtras;
-    bundleExtras?: Record<string, ScannerExtras>;
+    extras?: TScannerExtras;
+    bundleExtras?: Record<string, TScannerExtras>;
 };
 
-export type ScannerVendorMatch = {
+export type TScannerVendorMatch = {
     manufacturerContains?: string[];
     brandContains?: string[];
     packages?: string[];
 };
 
-export type ScannerVendorConfig = {
+export type TScannerVendorConfig = {
     id: string;
-    match: ScannerVendorMatch;
+    match: TScannerVendorMatch;
     listenActions: string[];
     listenCategory?: string;
     dataExtras?: string[];
@@ -48,32 +48,32 @@ export type ScannerVendorConfig = {
     byteExtras?: string[];
     targetPackage?: string;
     wedge?: boolean;
-    setup?: ScannerCommand | ScannerCommand[];
-    claim?: ScannerCommand | ScannerCommand[];
-    release?: ScannerCommand | ScannerCommand[];
+    setup?: TScannerCommand | TScannerCommand[];
+    claim?: TScannerCommand | TScannerCommand[];
+    release?: TScannerCommand | TScannerCommand[];
 };
 
-export type ScannerVendorMode = Pick<ScannerVendorConfig, 'setup' | 'claim' | 'release'>;
+export type TScannerVendorMode = Pick<TScannerVendorConfig, 'setup' | 'claim' | 'release'>;
 
-export type ScannerVendorEntry = Omit<ScannerVendorConfig, 'id'> & {
+export type TScannerVendorEntry = Omit<TScannerVendorConfig, 'id'> & {
     modes?: {
-        intent?: ScannerVendorMode;
-        wedge?: ScannerVendorMode;
+        intent?: TScannerVendorMode;
+        wedge?: TScannerVendorMode;
     };
 };
 
-export type ScannerVendorMap = {
-    [id: string]: ScannerVendorEntry;
+export type TScannerVendorMap = {
+    [id: string]: TScannerVendorEntry;
 };
 
-export type ScannerStatus = {
+export type TScannerStatus = {
     configured: boolean;
     wedge: boolean;
 };
 
-export type ScannerLogLevel = 'debug' | 'info' | 'warn' | 'error';
+export type TScannerLogLevel = 'debug' | 'info' | 'warn' | 'error';
 
-export type ConfigureResult = {
+export type TConfigureResult = {
     hasScanner: boolean;
     vendor: string | null;
     matchedBy: 'device' | 'package' | null;
