@@ -21,10 +21,16 @@ const configureOnce = async (activeVendors: ScannerVendorMap): Promise<Configure
         return NO_SCANNER;
     }
     const matchedBy: ConfigureResult['matchedBy'] = byDevice ? 'device' : 'package';
-    const vendor: ScannerVendorConfig = { ...activeVendors[id], id };
+    const vendor = resolveVendor(id, activeVendors[id]);
     await getNativeScanner().applyConfig(vendor);
     log('info', `vendor=${id} by ${matchedBy}`);
     return { hasScanner: true, vendor: id, matchedBy };
+};
+
+export const resolveVendor = (id: string, entry: ScannerVendorEntry): ScannerVendorConfig => {
+    const { modes, ...base } = entry;
+    const mode = modes ? modes[base.wedge ? 'wedge' : 'intent'] : undefined;
+    return { ...base, ...mode, id };
 };
 
 const containsAny = (value: string | undefined, needles?: string[]): boolean => {
