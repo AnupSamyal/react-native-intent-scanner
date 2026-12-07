@@ -114,9 +114,9 @@ To avoid passing the flag on every screen, define one wrapper in the app and use
 
 ```ts
 import { useIsFocused } from '@react-navigation/native';
-import { ScanResult, useIntentScanner } from 'react-native-intent-scanner';
+import { TScanResult, useIntentScanner } from 'react-native-intent-scanner';
 
-export const useScreenScanner = (onScan: (scan: ScanResult) => void, enabled: boolean = true) =>
+export const useScreenScanner = (onScan: (scan: TScanResult) => void, enabled: boolean = true) =>
     useIntentScanner(onScan, useIsFocused() && enabled);
 ```
 

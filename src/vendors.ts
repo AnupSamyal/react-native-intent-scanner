@@ -1,16 +1,16 @@
 import predefinedVendors from './predefined-vendors.json';
 import { getNativeScanner, isIntentScannerAvailable } from './native';
 import type {
-    ConfigureResult,
-    ScannerLogLevel,
-    ScannerVendorConfig,
-    ScannerVendorEntry,
-    ScannerVendorMap,
+    TConfigureResult,
+    TScannerLogLevel,
+    TScannerVendorConfig,
+    TScannerVendorEntry,
+    TScannerVendorMap,
 } from './types';
 
-const NO_SCANNER: ConfigureResult = { hasScanner: false, vendor: null, matchedBy: null };
+const NO_SCANNER: TConfigureResult = { hasScanner: false, vendor: null, matchedBy: null };
 
-const configureOnce = async (activeVendors: ScannerVendorMap): Promise<ConfigureResult> => {
+const configureOnce = async (activeVendors: TScannerVendorMap): Promise<TConfigureResult> => {
     const info = await getNativeScanner().getDeviceInfo();
     log('info', `device manufacturer=${info.manufacturer} brand=${info.brand} model=${info.model}`);
     const byDevice = matchByDevice(info, activeVendors);
@@ -20,14 +20,14 @@ const configureOnce = async (activeVendors: ScannerVendorMap): Promise<Configure
         log('info', 'no hardware scanner detected');
         return NO_SCANNER;
     }
-    const matchedBy: ConfigureResult['matchedBy'] = byDevice ? 'device' : 'package';
+    const matchedBy: TConfigureResult['matchedBy'] = byDevice ? 'device' : 'package';
     const vendor = resolveVendor(id, activeVendors[id]);
     await getNativeScanner().applyConfig(vendor);
     log('info', `vendor=${id} by ${matchedBy}`);
     return { hasScanner: true, vendor: id, matchedBy };
 };
 
-export const resolveVendor = (id: string, entry: ScannerVendorEntry): ScannerVendorConfig => {
+export const resolveVendor = (id: string, entry: TScannerVendorEntry): TScannerVendorConfig => {
     const { modes, ...base } = entry;
     const mode = modes ? modes[base.wedge ? 'wedge' : 'intent'] : undefined;
     return { ...base, ...mode, id };
@@ -46,7 +46,7 @@ const isPlainObject = (value: unknown): value is { [key: string]: unknown } =>
 
 const matchByDevice = (
     info: { manufacturer?: string; brand?: string },
-    activeVendors: ScannerVendorMap,
+    activeVendors: TScannerVendorMap,
 ): string | undefined =>
     Object.keys(activeVendors).find((id) => {
         const { match } = activeVendors[id];
@@ -55,7 +55,7 @@ const matchByDevice = (
         );
     });
 
-const matchByPackages = async (activeVendors: ScannerVendorMap): Promise<string | undefined> => {
+const matchByPackages = async (activeVendors: TScannerVendorMap): Promise<string | undefined> => {
     const ids = Object.keys(activeVendors);
     for (let i = 0; i < ids.length; i++) {
         const packages = activeVendors[ids[i]].match.packages;
@@ -70,8 +70,8 @@ const matchByPackages = async (activeVendors: ScannerVendorMap): Promise<string 
     return undefined;
 };
 
-const validVendorMap = (value: unknown): { vendors: ScannerVendorMap; skipped: number } => {
-    const vendors: ScannerVendorMap = {};
+const validVendorMap = (value: unknown): { vendors: TScannerVendorMap; skipped: number } => {
+    const vendors: TScannerVendorMap = {};
     let skipped = 0;
     if (!isPlainObject(value)) {
         return { vendors, skipped };
@@ -87,7 +87,7 @@ const validVendorMap = (value: unknown): { vendors: ScannerVendorMap; skipped: n
     return { vendors, skipped };
 };
 
-export const getActiveVendors = (remoteVendors?: unknown): ScannerVendorMap => {
+export const getActiveVendors = (remoteVendors?: unknown): TScannerVendorMap => {
     if (remoteVendors !== undefined && remoteVendors !== null && !isPlainObject(remoteVendors)) {
         log('warn', 'remote scanner vendors ignored: expected an object keyed by vendor id');
     }
@@ -95,10 +95,10 @@ export const getActiveVendors = (remoteVendors?: unknown): ScannerVendorMap => {
     if (skipped > 0) {
         log('warn', `invalid scanner vendor entries skipped: ${skipped}`);
     }
-    return { ...(predefinedVendors as unknown as ScannerVendorMap), ...vendors };
+    return { ...(predefinedVendors as unknown as TScannerVendorMap), ...vendors };
 };
 
-export const initIntentScanner = async (remoteVendors?: ScannerVendorMap | null): Promise<ConfigureResult> => {
+export const initIntentScanner = async (remoteVendors?: TScannerVendorMap | null): Promise<TConfigureResult> => {
     const activeVendors = getActiveVendors(remoteVendors);
     log('info', `vendors: ${Object.keys(activeVendors).join(', ')}`);
     if (!isIntentScannerAvailable()) {
@@ -107,7 +107,7 @@ export const initIntentScanner = async (remoteVendors?: ScannerVendorMap | null)
     return await configureOnce(activeVendors);
 };
 
-export const isValidVendorEntry = (entry: any): entry is ScannerVendorEntry =>
+export const isValidVendorEntry = (entry: any): entry is TScannerVendorEntry =>
     !!entry &&
     typeof entry === 'object' &&
     !Array.isArray(entry) &&
@@ -115,7 +115,7 @@ export const isValidVendorEntry = (entry: any): entry is ScannerVendorEntry =>
     typeof entry.match === 'object' &&
     Array.isArray(entry.listenActions);
 
-export const log = (level: ScannerLogLevel, message: string): void => {
+export const log = (level: TScannerLogLevel, message: string): void => {
     if (level === 'error' || level === 'warn') {
         console.warn(`IntentScanner: ${message}`);
     } else if (__DEV__) {

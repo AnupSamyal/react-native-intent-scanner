@@ -1,12 +1,12 @@
 import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 
-import type { ScanResult, ScannerDeviceInfo, ScannerStatus, ScannerVendorConfig } from './types';
+import type { TScanResult, TScannerDeviceInfo, TScannerStatus, TScannerVendorConfig } from './types';
 
-type NativeIntentScanner = {
-    getDeviceInfo: () => Promise<ScannerDeviceInfo>;
+type TNativeIntentScanner = {
+    getDeviceInfo: () => Promise<TScannerDeviceInfo>;
     hasPackages: (packages: string[]) => Promise<boolean[]>;
-    applyConfig: (config: ScannerVendorConfig) => Promise<boolean>;
-    getStatus: () => Promise<ScannerStatus>;
+    applyConfig: (config: TScannerVendorConfig) => Promise<boolean>;
+    getStatus: () => Promise<TScannerStatus>;
     emitWedgeScan: (data: string) => void;
     addListener: (eventName: string) => void;
     removeListeners: (count: number) => void;
@@ -14,23 +14,23 @@ type NativeIntentScanner = {
 
 export const SCAN_EVENT = 'RNIntentScannerScan';
 
-const nativeModule: NativeIntentScanner | undefined =
+const nativeModule: TNativeIntentScanner | undefined =
     Platform.OS === 'android' ? NativeModules.RNIntentScanner : undefined;
 
 let emitter: NativeEventEmitter | null = null;
 
 export const isIntentScannerAvailable = (): boolean => !!nativeModule;
 
-export const getNativeScanner = (): NativeIntentScanner => {
+export const getNativeScanner = (): TNativeIntentScanner => {
     if (!nativeModule) {
         throw new Error('RNIntentScanner native module is not linked.');
     }
     return nativeModule;
 };
 
-export const getDeviceInfo = (): Promise<ScannerDeviceInfo> => getNativeScanner().getDeviceInfo();
+export const getDeviceInfo = (): Promise<TScannerDeviceInfo> => getNativeScanner().getDeviceInfo();
 
-export const getScannerStatus = async (): Promise<ScannerStatus> => {
+export const getScannerStatus = async (): Promise<TScannerStatus> => {
     if (!nativeModule) {
         return { configured: false, wedge: false };
     }
@@ -44,7 +44,7 @@ export const emitWedgeScan = (data: string): void => {
     nativeModule.emitWedgeScan(data);
 };
 
-export const addScanListener = (listener: (scan: ScanResult) => void): (() => void) => {
+export const addScanListener = (listener: (scan: TScanResult) => void): (() => void) => {
     if (!nativeModule) {
         return () => undefined;
     }
