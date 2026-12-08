@@ -1,7 +1,7 @@
 {
     "name": "react-native-intent-scanner",
     "version": "1.0.0",
-    "description": "Multi-OEM hardware barcode scanner for React Native Android (Zebra, Honeywell, Urovo, Datalogic) over intents. Claims the scanner while the app is in the foreground and releases it in the background. Supports React Native 0.63 to latest.",
+    "description": "React Native library for hardware barcode scanners on Android: Zebra, Honeywell, Urovo, Datalogic, Newland, etc. Each vendor is set up with JSON config. Scans go only to the screen in focus. Works with RN 0.63 and later.",
     "main": "src/index.ts",
     "react-native": "src/index.ts",
     "types": "src/index.ts",

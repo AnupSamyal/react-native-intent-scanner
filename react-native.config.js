@@ -5,7 +5,6 @@ module.exports = {
                 packageImportPath: 'import com.intentscanner.IntentScannerPackage;',
                 packageInstance: 'new IntentScannerPackage()',
             },
-            ios: null,
         },
     },
 };
