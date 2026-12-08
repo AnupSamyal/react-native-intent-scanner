@@ -2,6 +2,8 @@
 
 A barcode scanner library for React Native on Android. It works with the built-in scanners on Zebra, Honeywell, Urovo, Datalogic, Newland, Unitech, M3 Mobile, Seuic, Chainway and iData devices.
 
+> **Android only.** There is no iOS implementation. On iOS the library does nothing and does not crash: `initIntentScanner` returns `hasScanner: false`, `getScannerStatus` returns `configured: false`, and scan listeners never fire.
+
 It receives scans from the vendor's own scanner service through Android broadcasts (intents), so no vendor SDK is bundled. Everything vendor-specific (how to detect the device, what to listen to, which settings to send) is in JSON, so a new device model needs a JSON entry, not a new release.
 
 Supports React Native 0.63 up to the latest release, on both the old architecture and the New Architecture (bridgeless) through the legacy module interop. Android only.
@@ -24,7 +26,7 @@ The library manifest registers an exported receiver for `com.intentscanner.SCAN`
         android:exported="true"
         tools:node="merge">
         <intent-filter>
-            <action android:name="com.msca.SCAN" />
+            <action android:name="com.yourapp.SCAN" />
             <category android:name="android.intent.category.DEFAULT" />
         </intent-filter>
     </receiver>
