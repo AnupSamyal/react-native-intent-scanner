@@ -431,7 +431,7 @@ The Java code is not unit-tested. It compiles against React Native 0.63, 0.84 an
 
 ### GitHub workflows
 
-Three workflows in [`.github/workflows`](.github/workflows) run on every pull request and on every push to any branch. Each one uses Node 16 and installs dependencies with `npm ci`, so `package-lock.json` must be committed and up to date.
+Three workflows in [`.github/workflows`](.github/workflows) run on every pull request. Each one uses Node 16 and installs dependencies with `npm ci`, so `package-lock.json` must be committed and up to date.
 
 | Workflow                                       | Command              | Fails when                                           |
 | ---------------------------------------------- | -------------------- | ---------------------------------------------------- |
