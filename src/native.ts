@@ -51,6 +51,8 @@ export const addScanListener = (listener: (scan: TScanResult) => void): (() => v
     if (!emitter) {
         emitter = new NativeEventEmitter(nativeModule as any);
     }
-    const subscription = emitter.addListener(SCAN_EVENT, listener);
+    const subscription = emitter.addListener(SCAN_EVENT, (...args: readonly unknown[]) =>
+        listener(args[0] as TScanResult),
+    );
     return () => subscription.remove();
 };
